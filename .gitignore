@@ -1,0 +1,22 @@
+# Large media files
+*.mp4
+*.mkv
+*.avi
+*.mov
+
+# Datasets / uploads
+uploads/
+Videos let_s/
+
+# Model weights
+*.pt
+*.pth
+*.onnx
+*.h5
+
+# Python cache
+__pycache__/
+.env
+.DS_Store
+
+
