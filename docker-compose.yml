@@ -1,0 +1,52 @@
+version: "3.9"
+
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  frame_reader:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+    command: ["python", "-m", "services.frame_reader.main"]
+    environment:
+      - RABBITMQ_HOST=rabbitmq
+      - APP_CONFIG=/app/configs/app_config.json
+    volumes:
+      - ./:/app
+    depends_on:
+      - rabbitmq
+
+  detector:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+    command: ["python", "-m", "services.detector.main"]
+    environment:
+      - RABBITMQ_HOST=rabbitmq
+      - APP_CONFIG=/app/configs/app_config.json
+      - YOLO_MODEL=/app/yolo12m-v2.pt
+      - VIOLATION_DB=/app/db/violations.db
+      - VIOLATION_FRAMES=/app/db/violation_frames
+    volumes:
+      - ./:/app
+    depends_on:
+      - rabbitmq
+
+  streamer:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+    command: ["python", "-m", "services.streamer.main"]
+    environment:
+      - RABBITMQ_HOST=rabbitmq
+      - APP_CONFIG=/app/configs/app_config.json
+    volumes:
+      - ./:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      - rabbitmq

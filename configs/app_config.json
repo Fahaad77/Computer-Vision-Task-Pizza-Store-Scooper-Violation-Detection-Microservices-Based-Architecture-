@@ -1,0 +1,34 @@
+{
+  "video_source": "uploads/1766770374_Sah b3dha ghalt.mp4",
+  "roi_polygon": [
+    [
+      531,
+      285
+    ],
+    [
+      451,
+      702
+    ],
+    [
+      383,
+      689
+    ],
+    [
+      482,
+      285
+    ],
+    [
+      531,
+      285
+    ]
+  ],
+  "frame_publish_fps": 2,
+  "hand_label": "hand",
+  "scooper_label": "scooper",
+  "pizza_label": "pizza",
+  "queue_frames": "frames",
+  "queue_results": "results",
+  "violation_window_frames": 30,
+  "scooper_grace_frames": 15,
+  "inference_scale": 0.5
+}

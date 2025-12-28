@@ -1,0 +1,15 @@
+names:
+- hand
+- person
+- pizza
+- scooper
+nc: 4
+roboflow:
+  license: CC BY 4.0
+  project: pizzastore
+  url: https://universe.roboflow.com/pizza-use-case/pizzastore/dataset/4
+  version: 4
+  workspace: pizza-use-case
+test: ../test/images
+train: ../train/images
+val: ../valid/images

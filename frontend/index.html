@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pizza Scooper Violation Monitor</title>
+    <style>
+      :root {
+        --bg: #f4efe6;
+        --ink: #1b1b1b;
+        --accent: #d9411e;
+        --panel: #ffffff;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: "Courier New", Courier, monospace;
+        background: radial-gradient(circle at top, #fff6d8, var(--bg));
+        color: var(--ink);
+      }
+      header {
+        padding: 24px;
+        border-bottom: 2px solid var(--ink);
+        background: var(--panel);
+      }
+      h1 {
+        margin: 0 0 8px 0;
+        font-size: 28px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 20px;
+        padding: 24px;
+      }
+      .video-panel {
+        background: var(--panel);
+        border: 2px solid var(--ink);
+        padding: 12px;
+      }
+      .video-panel img {
+        width: 100%;
+        border: 2px solid var(--ink);
+      }
+      .status {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .card {
+        background: var(--panel);
+        border: 2px dashed var(--ink);
+        padding: 16px;
+      }
+      .count {
+        font-size: 48px;
+        color: var(--accent);
+      }
+      .badge {
+        display: inline-block;
+        padding: 6px 10px;
+        border: 2px solid var(--ink);
+        background: #ffe4d9;
+        font-weight: bold;
+      }
+      .upload {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .upload input[type="file"] {
+        padding: 10px;
+        border: 2px solid var(--ink);
+        background: #fff8ef;
+        font-family: inherit;
+      }
+      .upload button {
+        padding: 10px 14px;
+        border: 2px solid var(--ink);
+        background: #ffe4d9;
+        font-weight: bold;
+        cursor: pointer;
+      }
+      .upload-status {
+        min-height: 20px;
+      }
+      .progress {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .progress-bar {
+        height: 12px;
+        border: 2px solid var(--ink);
+        background: #fff8ef;
+        position: relative;
+      }
+      .progress-bar span {
+        display: block;
+        height: 100%;
+        background: var(--accent);
+        width: 0%;
+      }
+      @media (max-width: 900px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Pizza Scooper Violation Monitor</h1>
+      <div class="badge">Live stream + detection overlays</div>
+    </header>
+    <main>
+      <section class="video-panel">
+        <img id="video-feed" src="/video.mjpg" alt="Live feed" />
+      </section>
+      <section class="status">
+        <div class="card">
+          <div>Total Violations</div>
+          <div id="count" class="count">0</div>
+        </div>
+        <div class="card">
+          <div>Latest Event</div>
+          <div id="last" class="badge">No violation</div>
+        </div>
+        <div class="card progress">
+          <div>Video Progress</div>
+          <div id="progress-text">Waiting for video...</div>
+          <div class="progress-bar"><span id="progress-fill"></span></div>
+        </div>
+        <div class="card">
+          <div>ROI status</div>
+          <div>ROI polygon is drawn on the stream.</div>
+          <div>Adjust in configs/app_config.json</div>
+        </div>
+        <div class="card upload">
+          <div>Upload MP4</div>
+          <input id="video-file" type="file" accept=".mp4" />
+          <button id="upload-btn" type="button">Analyze Video</button>
+          <div id="upload-status" class="upload-status"></div>
+        </div>
+      </section>
+    </main>
+    <script>
+      const countEl = document.getElementById("count");
+      const lastEl = document.getElementById("last");
+      const progressText = document.getElementById("progress-text");
+      const progressFill = document.getElementById("progress-fill");
+      const fileInput = document.getElementById("video-file");
+      const videoFeed = document.getElementById("video-feed");
+      const uploadBtn = document.getElementById("upload-btn");
+      const uploadStatus = document.getElementById("upload-status");
+      const ws = new WebSocket(`ws://${location.host}/ws`);
+
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        countEl.textContent = data.count;
+        lastEl.textContent = data.last_violation ? "Violation detected" : "No violation";
+        const frameId = Number(data.frame_id || 0);
+        const totalFrames = Number(data.total_frames || 0);
+        const fps = Number(data.video_fps || 0);
+        if (totalFrames > 0 && fps > 0) {
+          const currentSec = frameId / fps;
+          const totalSec = totalFrames / fps;
+          const pct = Math.min(100, Math.max(0, (frameId / totalFrames) * 100));
+          progressFill.style.width = `${pct.toFixed(1)}%`;
+          progressText.textContent = `${currentSec.toFixed(1)}s / ${totalSec.toFixed(1)}s`;
+        } else {
+          progressFill.style.width = "0%";
+          progressText.textContent = "Waiting for video...";
+        }
+      };
+
+      uploadBtn.addEventListener("click", async () => {
+        const file = fileInput.files[0];
+        if (!file) {
+          uploadStatus.textContent = "Pick an .mp4 file first.";
+          return;
+        }
+        uploadStatus.textContent = "Uploading...";
+        const formData = new FormData();
+        formData.append("file", file);
+        try {
+          const res = await fetch("/api/upload", { method: "POST", body: formData });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            uploadStatus.textContent = err.detail || "Upload failed.";
+            return;
+          }
+          const data = await res.json();
+          uploadStatus.textContent = `Analyzing: ${data.video_source}`;
+          videoFeed.src = `/video.mjpg?ts=${Date.now()}`;
+        } catch (err) {
+          uploadStatus.textContent = "Upload failed. Check server logs.";
+        }
+      });
+    </script>
+  </body>
+</html>
